@@ -188,10 +188,20 @@ def listar_usuarios():
 
     usuarios_do_banco = db_session.execute(query).all()
     todos_servicos = db_session.execute(select(Servico)).scalars().all()
+
+    # Busca apenas os logs do módulo 'Usuario'
+    logs_usuarios = db_session.execute(
+        select(HistoricoLog)
+        .where(HistoricoLog.modulo == "Usuario")
+        .order_by(HistoricoLog.data_hora.desc())
+        .limit(30)
+    ).scalars().all()
+
     return render_template(
         "usuarios.html",
         usuarios=usuarios_do_banco,
-        servicos=todos_servicos
+        servicos=todos_servicos,
+        logs=logs_usuarios
     )
 
 
@@ -219,6 +229,13 @@ def novo_usuario():
             return render_template("usuarios.html")
 
         tabela_usuario.salvar(nome=nome, telefone=telefone, email=email, data_nascimento=data_nascimento)
+
+        # Registra a criação no histórico
+        registrar_log(
+            acao="Criou Usuário",
+            detalhes=f"Cadastrou o usuário '{nome}' (E-mail: {email}).",
+            modulo="Usuario"
+        )
         return redirect(url_for("listar_usuarios"))
 
     usuarios = tabela_usuario.select_todos()
@@ -246,11 +263,30 @@ def editar_usuario(id_usuario):
         elif not data_nascimento:
             flash("Preencha a data", "error")
         else:
+            # 1. Detecta o que foi mudado antes de atualizar
+            novos_dados = {
+                "nome": nome,
+                "telefone": telefone,
+                "email": email,
+                "data_nascimento": data_nascimento
+            }
+            o_que_mudou = detectar_mudancas_usuario(usuario, novos_dados)
+
+            # 2. Atualiza no banco
             usuario.nome = nome
             usuario.telefone = telefone
             usuario.email = email
             usuario.data_nascimento = data_nascimento
             db_session.commit()
+
+            # 3. Grava no histórico se houve alteração
+            if o_que_mudou != "Nenhum campo alterado":
+                registrar_log(
+                    acao="Editou Usuário",
+                    detalhes=f"Usuário #{usuario.id} ({usuario.nome}) — {o_que_mudou}",
+                    modulo="Usuario"
+                )
+
             flash("Usuário alterado com sucesso", category="success")
 
         return redirect(url_for("listar_usuarios"))
@@ -614,11 +650,13 @@ def detalhes_recurso(recurso_id):
     return render_template("detalhes_recurso.html", recurso=recurso)
 
 
+# 1. Função usada nas rotas de SERVIÇOS (mantida para não quebrar o que você já fez)
 def registrar_log_servico(servico_id, acao, detalhes):
     try:
         nome_usuario = current_user.nome if current_user.is_authenticated else "Sistema"
         novo_log = HistoricoLog(
             servico_id=servico_id,
+            modulo="Servico",
             usuario_nome=nome_usuario,
             acao=acao,
             detalhes=detalhes
@@ -630,10 +668,50 @@ def registrar_log_servico(servico_id, acao, detalhes):
         print(f"Erro ao gravar log: {e}")
 
 
-def detectar_mudancas_os(os_antiga, novos_dados):
-    """Compara os valores antigos da OS com os novos e lista o que mudou."""
-    mudancas = []
+# 2. Função usada nas rotas de USUÁRIOS (e futuros módulos)
+def registrar_log(acao, detalhes, modulo="Usuario", servico_id=None):
+    try:
+        nome_usuario = current_user.nome if current_user.is_authenticated else "Sistema"
+        novo_log = HistoricoLog(
+            servico_id=servico_id,
+            modulo=modulo,
+            usuario_nome=nome_usuario,
+            acao=acao,
+            detalhes=detalhes
+        )
+        db_session.add(novo_log)
+        db_session.commit()
+    except Exception as e:
+        db_session.rollback()
+        print(f"Erro ao gravar log: {e}")
 
+
+# 3. Mantém a detectar_mudancas_os(...) que você já tem e adiciona esta para usuários:
+def detectar_mudancas_usuario(user_antigo, novos_dados):
+    mudancas = []
+    campos = {
+        "nome": "Nome",
+        "telefone": "Telefone",
+        "email": "E-mail",
+        "data_nascimento": "Data de Nascimento"
+    }
+
+    for campo, label in campos.items():
+        val_antigo = getattr(user_antigo, campo)
+        val_novo = novos_dados.get(campo)
+
+        if hasattr(val_antigo, "strftime"):
+            val_antigo = val_antigo.strftime("%Y-%m-%d")
+
+        str_antigo = str(val_antigo or "Vazio").strip()
+        str_novo = str(val_novo or "Vazio").strip()
+
+        if str_antigo != str_novo:
+            mudancas.append(f"{label}: '{str_antigo}' → '{str_novo}'")
+
+    return " | ".join(mudancas) if mudancas else "Nenhum campo alterado"
+def detectar_mudancas_os(os_antiga, novos_dados):
+    mudancas = []
     campos = {
         "nome": "Mandante",
         "id_responsavel": "Responsável",
@@ -645,13 +723,17 @@ def detectar_mudancas_os(os_antiga, novos_dados):
     }
 
     for campo, label in campos.items():
-        valor_antigo = str(getattr(os_antiga, campo) or "Vazio").strip()
-        valor_novo = str(novos_dados.get(campo) or "Vazio").strip()
+        val_antigo = getattr(os_antiga, campo)
+        val_novo = novos_dados.get(campo)
 
-        if valor_antigo != valor_novo:
-            mudancas.append(f"{label}: '{valor_antigo}' → '{valor_novo}'")
+        str_antigo = str(val_antigo or "Vazio").strip()
+        str_novo = str(val_novo or "Vazio").strip()
+
+        if str_antigo != str_novo:
+            mudancas.append(f"{label}: '{str_antigo}' → '{str_novo}'")
 
     return " | ".join(mudancas) if mudancas else "Nenhum campo alterado"
+
 
 if __name__ == "__main__":
     app.run(debug=True)

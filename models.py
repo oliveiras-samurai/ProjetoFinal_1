@@ -77,11 +77,13 @@ class Pessoa(Base, UserMixin):
 class HistoricoLog(Base):
     __tablename__ = 'historico_logs'
     id = Column(Integer, primary_key=True, autoincrement=True)
-    servico_id = Column(Integer, nullable=True)  # Vincula à OS específica
+    servico_id = Column(Integer, nullable=True)
+    modulo = Column(String(50), default='Servico')  # Separa 'Servico' de 'Usuario'
     usuario_nome = Column(String(100), nullable=False)
-    acao = Column(String(50), nullable=False)    # Ex: "Criou OS", "Editou OS", "Excluiu OS"
-    detalhes = Column(Text, nullable=False)      # Ex: "Status: 'Não iniciada' → 'Em andamento'"
+    acao = Column(String(50), nullable=False)
+    detalhes = Column(Text, nullable=False)
     data_hora = Column(DateTime, server_default=func.now())
+
 
 
 if __name__ == "__main__":
