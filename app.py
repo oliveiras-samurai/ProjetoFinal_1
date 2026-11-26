@@ -517,12 +517,20 @@ def listar_equipamentos():
     else:
         equipamentos = tabela_equipamento.select_todos_equipamentos()
 
-    return render_template("equipamentos.html", equipamentos=equipamentos)
+    # Busca apenas os logs do módulo 'Equipamento'
+    logs_equipamentos = db_session.execute(
+        select(HistoricoLog)
+        .where(HistoricoLog.modulo == "Equipamento")
+        .order_by(HistoricoLog.data_hora.desc())
+        .limit(30)
+    ).scalars().all()
+
+    return render_template("equipamentos.html", equipamentos=equipamentos, logs=logs_equipamentos)
 
 
 @app.route("/equipamentos/novo", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador","tecnico")
+@roles_required("administrador", "tecnico")
 def novo_equipamento():
     if request.method == "POST":
         nome = request.form.get("nome", "").strip()
@@ -532,7 +540,16 @@ def novo_equipamento():
             flash("Preencha o nome do equipamento", "error")
             return redirect(url_for("novo_equipamento"))
 
-        tabela_equipamento.salvar_equipamento(nome=nome, tipo=tipo)
+        equip_criado = tabela_equipamento.salvar_equipamento(nome=nome, tipo=tipo)
+
+        # Registra a criação no histórico
+        if equip_criado:
+            registrar_log(
+                acao="Criou Equipamento",
+                detalhes=f"Cadastrou o equipamento #{equip_criado.id} '{nome}' (Tipo: {tipo}).",
+                modulo="Equipamento"
+            )
+
         return redirect(url_for("listar_equipamentos"))
 
     equipamentos = tabela_equipamento.select_todos_equipamentos()
@@ -541,19 +558,40 @@ def novo_equipamento():
 
 @app.route("/equipamentos/<id_equipamento>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador","tecnico")
+@roles_required("administrador", "tecnico")
 def editar_equipamento(id_equipamento):
     equipamento = tabela_equipamento.select_um(id_equipamento)
 
     if request.method == "POST":
-        equipamento.nome = request.form.get("nome", "").strip()
-        equipamento.tipo = request.form.get("tipo", "").strip()
+        nome_novo = request.form.get("nome", "").strip()
+        tipo_novo = request.form.get("tipo", "").strip()
+
+        # 1. Detecta o que foi mudado antes de atualizar
+        novos_dados = {
+            "nome": nome_novo,
+            "tipo": tipo_novo
+        }
+        o_que_mudou = detectar_mudancas_equipamento(equipamento, novos_dados)
+
+        # 2. Atualiza no banco
+        equipamento.nome = nome_novo
+        equipamento.tipo = tipo_novo
         db_session.commit()
+
+        # 3. Grava no histórico se houve alteração
+        if o_que_mudou != "Nenhum campo alterado":
+            registrar_log(
+                acao="Editou Equipamento",
+                detalhes=f"Equipamento #{equipamento.id} ({equipamento.nome}) — {o_que_mudou}",
+                modulo="Equipamento"
+            )
+
         flash("Equipamento alterado com sucesso", category="success")
         return redirect(url_for("listar_equipamentos"))
 
     equipamentos = tabela_equipamento.select_todos_equipamentos()
     return render_template("equipamentos.html", equipamentos=equipamentos, editar=equipamento)
+
 
 
 @app.route("/equipamentos/excluir/<equipamento_id>", methods=["GET", "POST"])
@@ -733,6 +771,23 @@ def detectar_mudancas_os(os_antiga, novos_dados):
             mudancas.append(f"{label}: '{str_antigo}' → '{str_novo}'")
 
     return " | ".join(mudancas) if mudancas else "Nenhum campo alterado"
+
+def detectar_mudancas_equipamento(equip_antigo, novos_dados):
+    mudancas = []
+    campos = {
+        "nome": "Nome",
+        "tipo": "Tipo"
+    }
+
+    for campo, label in campos.items():
+        str_antigo = str(getattr(equip_antigo, campo) or "Vazio").strip()
+        str_novo = str(novos_dados.get(campo) or "Vazio").strip()
+
+        if str_antigo != str_novo:
+            mudancas.append(f"{label}: '{str_antigo}' → '{str_novo}'")
+
+    return " | ".join(mudancas) if mudancas else "Nenhum campo alterado"
+
 
 
 if __name__ == "__main__":

@@ -71,34 +71,32 @@
         </form>
 
         {% if equipamentos %}
-        <table>
-            <thead>
-                <tr>
-                    <th>Id</th>
-                    <th>Nome</th>
-                    <th>Tipo</th>
-                    <th>Ações</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for item in equipamentos %}
-                <tr>
-                    <td>{{ item.Equipamento.id }}</td>
-                    <td>{{ item.Equipamento.nome }}</td>
-                    <td>{{ item.Equipamento.tipo }}</td>
-                    <td class="acoes-col">
-
+        <div class="tabela-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Id</th>
+                        <th>Nome</th>
+                        <th>Tipo</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for item in equipamentos %}
+                    <tr>
+                        <td>{{ item.Equipamento.id }}</td>
+                        <td>{{ item.Equipamento.nome }}</td>
+                        <td>{{ item.Equipamento.tipo }}</td>
                         <td class="acoes-col">
                             <a href="{{ url_for('detalhes_equipamento', id_equipamento=item.Equipamento.id) }}" class="link-acao"> Detalhes</a> /
                             <a href="{{ url_for('excluir_equipamento', equipamento_id=item.Equipamento.id) }}" class="link-excluir"> Excluir</a> /
                             <a href="{{ url_for('editar_equipamento', id_equipamento=item.Equipamento.id) }}" class="link-editar">️ Editar</a>
                         </td>
-
-                    </td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
         {% else %}
             <p class="vazio">
                 {% if request.args.get('busca') %}
@@ -107,6 +105,48 @@
                     Nenhum equipamento cadastrado ainda.
                 {% endif %}
             </p>
+        {% endif %}
+    </section>
+
+    <section class="painel">
+        <h2>📜 Histórico de Alterações</h2>
+        <p class="subtitulo" style="margin-bottom: 16px;">Registro de criações e modificações realizadas nos Equipamentos</p>
+
+        {% if logs %}
+        <div class="tabela-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Data e Horário</th>
+                        <th>Quem Fez</th>
+                        <th>Ação</th>
+                        <th>O que foi mudado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for log in logs %}
+                    <tr>
+                        <td style="white-space: nowrap; color: #64748b; font-weight: 500;">
+                            {{ log.data_hora.strftime('%d/%m/%Y às %H:%M:%S') if log.data_hora else '-' }}
+                        </td>
+                        <td><strong>{{ log.usuario_nome }}</strong></td>
+                        <td>
+                            {% if 'Criou' in log.acao %}
+                                <span class="etiqueta etiqueta-verde">{{ log.acao }}</span>
+                            {% elif 'Editou' in log.acao %}
+                                <span class="etiqueta etiqueta-amarela">{{ log.acao }}</span>
+                            {% else %}
+                                <span class="etiqueta etiqueta-vermelha">{{ log.acao }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ log.detalhes }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="vazio">Nenhuma modificação registrada até o momento.</p>
         {% endif %}
     </section>
 {% endblock %}
