@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from banco import tabela_ordem_servico, tabela_usuario, tabela_equipamento, tabela_recurso
 from models import db_session, Usuario, Pessoa, Servico, Equipamento, Recursos
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
+from models import HistoricoLog
 
 app = Flask(__name__)
 app.secret_key = "chave-secreta-projeto-final-2026"
@@ -299,7 +300,13 @@ def listar_servicos():
     else:
         servicos = tabela_ordem_servico.select_todos()
 
-    return render_template("servico.html", servicos=servicos)
+    # Busca os últimos 30 registros do histórico ordenados do mais recente para o mais antigo
+    logs_servicos = db_session.execute(
+        select(HistoricoLog).order_by(HistoricoLog.data_hora.desc()).limit(30)
+    ).scalars().all()
+
+    return render_template("servico.html", servicos=servicos, logs=logs_servicos)
+
 
 
 @app.route("/servicos/novo", methods=["GET", "POST"])
@@ -320,7 +327,8 @@ def novo_servico(id_responsavel=None):
             flash("Preencha o nome", "error")
             return redirect(url_for("novo_servico"))
 
-        tabela_ordem_servico.salvar(
+        # 1. Guarda o objeto retornado pela função salvar()
+        servico_criado = tabela_ordem_servico.salvar(
             nome=nome,
             data_abertura=data_abertura,
             data_encerramento=data_encerramento,
@@ -331,8 +339,18 @@ def novo_servico(id_responsavel=None):
             recurso=recurso,
             prioridade=prioridade
         )
+
+        # 2. Só grava o log se o serviço foi realmente salvo sem erro no banco
+        if servico_criado:
+            registrar_log_servico(
+                servico_id=servico_criado.id,
+                acao="Criou OS",
+                detalhes=f"Criou a OS #{servico_criado.id} ('{nome}') com status '{status_servico}' e prioridade '{prioridade}'."
+            )
+
         return redirect(url_for("listar_servicos"))
 
+    # Daqui para baixo é só quando a página é carregada (GET)
     servicos = tabela_ordem_servico.select_todos()
     equipamentos = db_session.execute(select(Equipamento)).scalars().all()
     recursos = db_session.execute(select(Recursos)).scalars().all()
@@ -345,6 +363,7 @@ def novo_servico(id_responsavel=None):
         lista_recursos=recursos,
         lista_usuarios=usuarios,
     )
+
 
 
 @app.route("/servicos/<id_servico>", methods=["GET", "POST"])
@@ -367,6 +386,20 @@ def editar_servico(id_servico, id_responsavel=None):
             flash("Preencha o nome", "error")
             return redirect(url_for("editar_servico", id_servico=id_servico))
 
+        # --- ENTRA AQUI O BLOCO 1 (Antes de mudar os valores de 'servico') ---
+        novos_dados = {
+            "nome": nome,
+            "id_responsavel": id_responsavel,
+            "status_servico": status_servico,
+            "prioridade": prioridade,
+            "equipamento": equipamento if equipamento else "Nenhum",
+            "recurso": recurso if recurso else "Nenhum",
+            "descricao": descricao
+        }
+        o_que_mudou = detectar_mudancas_os(servico, novos_dados)
+        # --------------------------------------------------------------------
+
+        # --- AQUI FICA O SEU BLOCO 2 (Seu código original intacto) ---
         servico.nome = nome
         servico.id_responsavel = id_responsavel
         servico.status_servico = status_servico
@@ -381,6 +414,16 @@ def editar_servico(id_servico, id_responsavel=None):
             servico.data_encerramento = datetime.strptime(data_encerramento, "%Y-%m-%dT%H:%M")
 
         db_session.commit()
+        # --------------------------------------------------------------
+
+        # --- ENTRA AQUI O BLOCO 3 (Logo depois do commit) ---
+        registrar_log_servico(
+            servico_id=servico.id,
+            acao="Editou OS",
+            detalhes=o_que_mudou
+        )
+        # ----------------------------------------------------
+
         flash("Serviço alterado com sucesso", category="success")
         return redirect(url_for("listar_servicos"))
 
@@ -397,6 +440,7 @@ def editar_servico(id_servico, id_responsavel=None):
         lista_recursos=recursos,
         lista_usuarios=usuarios,
     )
+
 
 
 @app.route("/servicos/excluir/<servico_id>", methods=["GET", "POST"])
@@ -569,6 +613,44 @@ def detalhes_recurso(recurso_id):
     return render_template("detalhes_recurso.html", recurso=recurso)
 
 
+def registrar_log_servico(servico_id, acao, detalhes):
+    try:
+        nome_usuario = current_user.nome if current_user.is_authenticated else "Sistema"
+        novo_log = HistoricoLog(
+            servico_id=servico_id,
+            usuario_nome=nome_usuario,
+            acao=acao,
+            detalhes=detalhes
+        )
+        db_session.add(novo_log)
+        db_session.commit()
+    except Exception as e:
+        db_session.rollback()
+        print(f"Erro ao gravar log: {e}")
+
+
+def detectar_mudancas_os(os_antiga, novos_dados):
+    """Compara os valores antigos da OS com os novos e lista o que mudou."""
+    mudancas = []
+
+    campos = {
+        "nome": "Mandante",
+        "id_responsavel": "Responsável",
+        "status_servico": "Status",
+        "prioridade": "Prioridade",
+        "equipamento": "Equipamento",
+        "recurso": "Recurso",
+        "descricao": "Descrição"
+    }
+
+    for campo, label in campos.items():
+        valor_antigo = str(getattr(os_antiga, campo) or "Vazio").strip()
+        valor_novo = str(novos_dados.get(campo) or "Vazio").strip()
+
+        if valor_antigo != valor_novo:
+            mudancas.append(f"{label}: '{valor_antigo}' → '{valor_novo}'")
+
+    return " | ".join(mudancas) if mudancas else "Nenhum campo alterado"
 
 if __name__ == "__main__":
     app.run(debug=True)
