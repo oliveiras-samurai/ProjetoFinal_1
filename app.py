@@ -368,6 +368,7 @@ def novo_servico(id_responsavel=None):
 
 @app.route("/servicos/<id_servico>", methods=["GET", "POST"])
 @login_required
+@roles_required("administrador","tecnico")
 def editar_servico(id_servico, id_responsavel=None):
     servico = tabela_ordem_servico.select_um(id_servico)
 
@@ -445,7 +446,7 @@ def editar_servico(id_servico, id_responsavel=None):
 
 @app.route("/servicos/excluir/<servico_id>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador")
+@roles_required("administrador","tecnico")
 def excluir_servico(servico_id):
     servico = tabela_ordem_servico.select_um(servico_id)
     if servico:
@@ -485,7 +486,7 @@ def listar_equipamentos():
 
 @app.route("/equipamentos/novo", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador")
+@roles_required("administrador","tecnico")
 def novo_equipamento():
     if request.method == "POST":
         nome = request.form.get("nome", "").strip()
@@ -504,7 +505,7 @@ def novo_equipamento():
 
 @app.route("/equipamentos/<id_equipamento>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador")
+@roles_required("administrador","tecnico")
 def editar_equipamento(id_equipamento):
     equipamento = tabela_equipamento.select_um(id_equipamento)
 
@@ -521,7 +522,7 @@ def editar_equipamento(id_equipamento):
 
 @app.route("/equipamentos/excluir/<equipamento_id>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador")
+@roles_required("administrador","tecnico")
 def excluir_equipamento(equipamento_id):
     equipamento = tabela_equipamento.select_um(equipamento_id)
     if equipamento:
@@ -557,7 +558,7 @@ def listar_recursos():
 
 @app.route("/recursos/novo", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador")
+@roles_required("administrador","tecnico")
 def novo_recurso():
     if request.method == "POST":
         nome = request.form.get("nome", "").strip()
@@ -578,7 +579,7 @@ def novo_recurso():
 
 @app.route("/recursos/<recurso_id>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador")
+@roles_required("administrador","tecnico")
 def editar_recurso(recurso_id):
     recurso = db_session.execute(select(Recursos).where(Recursos.id == recurso_id)).scalar_one_or_none()
 
@@ -594,7 +595,7 @@ def editar_recurso(recurso_id):
 
 @app.route("/recursos/excluir/<recurso_id>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador")
+@roles_required("administrador","tecnico")
 def excluir_recurso(recurso_id):
     recurso = db_session.execute(select(Recursos).where(Recursos.id == recurso_id)).scalar_one_or_none()
     if recurso:
