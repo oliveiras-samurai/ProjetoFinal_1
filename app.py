@@ -3,7 +3,7 @@ from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, flash
 from sqlalchemy import select, or_, func
 from sqlalchemy.exc import SQLAlchemyError
-from banco import tabela_ordem_servico, tabela_usuario, tabela_equipamento, tabela_recurso
+from banco import tabela_ordem_servico, tabela_usuario, tabela_equipamento, tabela_recurso, tabela_pessoas
 from models import db_session, Usuario, Pessoa, Servico, Equipamento, Recursos
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from models import HistoricoLog
@@ -315,6 +315,31 @@ def detalhes_usuario(id_usuario):
         return redirect(url_for("listar_usuarios"))
     return render_template("detalhes_usuario.html", usuario=usuario)
 
+@app.route("/pessoas")
+@login_required
+@roles_required("administrador")
+def listar_pessoas():
+    termo_busca = request.args.get("busca", "").strip()
+
+    if termo_busca:
+        query = select(Servico).where(
+            or_(
+                Pessoa.nome.ilike(f"%{termo_busca}%"),
+                Pessoa.email.ilike(f"%{termo_busca}%"),
+                Pessoa.senha_hash.ilike(f"%{termo_busca}%"),
+                Pessoa.criado_em.ilike(f"%{termo_busca}%"),
+            )
+        )
+        pessoas = db_session.execute(query).all()
+    else:
+        pessoas = tabela_pessoas.select_todos_pessoas()
+
+    # Busca os últimos 30 registros do histórico ordenados do mais recente para o mais antigo
+    logs_pessoas = db_session.execute(
+        select(HistoricoLog).order_by(HistoricoLog.data_hora.desc()).limit(30)
+    ).scalars().all()
+
+    return render_template("pessoas.html", pessoas=pessoas, logs=logs_pessoas)
 
 # --- SERVIÇOS ---
 @app.route("/servicos")

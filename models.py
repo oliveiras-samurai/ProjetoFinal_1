@@ -59,6 +59,7 @@ class Recursos(Base):
     nome = Column(String(50), nullable=False)
 
 class Pessoa(Base, UserMixin):
+    servico_id = None
     __tablename__ = "pessoas"
     id = Column(Integer, primary_key=True, autoincrement=True)
     nome = Column(String(50), nullable=False)

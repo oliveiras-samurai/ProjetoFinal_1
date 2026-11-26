@@ -4,14 +4,13 @@
 {% block conteudo %}
     <div class="cabecalho-pagina">
         <div>
-            <h1> USUÁRIOS</h1>
-            <p class="subtitulo">Cadastro dos clientes</p>
+            <h1> FUNCIONÁRIOS</h1>
+            <p class="subtitulo">Cadastro dos funcionários</p>
         </div>
         {% if not editar %}
-        <a href="{{ url_for('novo_usuario') }}" class="botao">+ Novo Usuário</a>
+        <a href="{{ url_for('novo_usuario') }}" class="botao">+ Novo Funcionário</a>
         {% endif %}
     </div>
-
     {% if request.endpoint == 'novo_usuario' or request.endpoint == 'editar_usuario' %}
     <section class="painel formulario">
         <h2>{{ 'Editar Usuário' if editar else 'Novo Usuário' }}</h2>
