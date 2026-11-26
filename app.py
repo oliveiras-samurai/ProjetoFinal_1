@@ -482,14 +482,24 @@ def editar_servico(id_servico, id_responsavel=None):
 
 @app.route("/servicos/excluir/<servico_id>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador","tecnico")
+@roles_required("administrador", "tecnico")
 def excluir_servico(servico_id):
     servico = tabela_ordem_servico.select_um(servico_id)
     if servico:
+        id_excluido = servico.id
+        nome_excluido = servico.nome
+
         db_session.delete(servico)
         db_session.commit()
+
+        registrar_log(
+            acao="Excluiu OS",
+            detalhes=f"Excluiu a OS #{id_excluido} ('{nome_excluido}').",
+            modulo="Servico"
+        )
         flash("Serviço excluído com sucesso", category="success")
     return redirect(url_for("listar_servicos"))
+
 
 @app.route("/servicos/detalhes/<id_servico>")
 @login_required
