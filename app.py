@@ -302,9 +302,20 @@ def excluir_usuario(usuario_id):
     usuario_sql = select(Usuario).where(Usuario.id == usuario_id)
     usuario = db_session.execute(usuario_sql).scalar_one_or_none()
     if usuario:
+        id_excluido = usuario.id
+        nome_excluido = usuario.nome
+
         db_session.delete(usuario)
         db_session.commit()
+
+        registrar_log(
+            acao="Excluiu Usuário",
+            detalhes=f"Excluiu o usuário #{id_excluido} ('{nome_excluido}').",
+            modulo="Usuario"
+        )
+        flash("Usuário excluído com sucesso", category="success")
     return redirect(url_for("listar_usuarios"))
+
 
 @app.route("/usuarios/detalhes/<id_usuario>")
 @login_required
@@ -631,14 +642,24 @@ def editar_equipamento(id_equipamento):
 
 @app.route("/equipamentos/excluir/<equipamento_id>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador","tecnico")
+@roles_required("administrador", "tecnico")
 def excluir_equipamento(equipamento_id):
     equipamento = tabela_equipamento.select_um(equipamento_id)
     if equipamento:
+        id_excluido = equipamento.id
+        nome_excluido = equipamento.nome
+
         db_session.delete(equipamento)
         db_session.commit()
+
+        registrar_log(
+            acao="Excluiu Equipamento",
+            detalhes=f"Excluiu o equipamento #{id_excluido} ('{nome_excluido}').",
+            modulo="Equipamento"
+        )
         flash("Equipamento excluído com sucesso", category="success")
     return redirect(url_for("listar_equipamentos"))
+
 
 @app.route("/equipamentos/detalhes/<id_equipamento>")
 @login_required
@@ -734,14 +755,24 @@ def editar_recurso(recurso_id):
 
 @app.route("/recursos/excluir/<recurso_id>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador","tecnico")
+@roles_required("administrador", "tecnico")
 def excluir_recurso(recurso_id):
     recurso = db_session.execute(select(Recursos).where(Recursos.id == recurso_id)).scalar_one_or_none()
     if recurso:
+        id_excluido = recurso.id
+        nome_excluido = recurso.nome
+
         db_session.delete(recurso)
         db_session.commit()
+
+        registrar_log(
+            acao="Excluiu Recurso",
+            detalhes=f"Excluiu o recurso #{id_excluido} ('{nome_excluido}').",
+            modulo="Recurso"
+        )
         flash("Recurso excluído com sucesso", category="success")
     return redirect(url_for("listar_recursos"))
+
 
 @app.route("/recursos/detalhes/<recurso_id>")
 @login_required
