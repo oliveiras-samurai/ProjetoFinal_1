@@ -627,12 +627,21 @@ def listar_recursos():
         query = query.where(Recursos.nome.ilike(f"%{termo_busca}%"))
 
     recursos = db_session.execute(query).all()
-    return render_template("recursos.html", recursos=recursos)
+
+    # Busca apenas os logs do módulo 'Recurso'
+    logs_recursos = db_session.execute(
+        select(HistoricoLog)
+        .where(HistoricoLog.modulo == "Recurso")
+        .order_by(HistoricoLog.data_hora.desc())
+        .limit(30)
+    ).scalars().all()
+
+    return render_template("recursos.html", recursos=recursos, logs=logs_recursos)
 
 
 @app.route("/recursos/novo", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador","tecnico")
+@roles_required("administrador", "tecnico")
 def novo_recurso():
     if request.method == "POST":
         nome = request.form.get("nome", "").strip()
@@ -644,6 +653,14 @@ def novo_recurso():
         novo = Recursos(nome=nome)
         db_session.add(novo)
         db_session.commit()
+
+        # Registra a criação no histórico
+        registrar_log(
+            acao="Criou Recurso",
+            detalhes=f"Cadastrou o recurso #{novo.id} '{nome}'.",
+            modulo="Recurso"
+        )
+
         flash("Recurso cadastrado com sucesso", category="success")
         return redirect(url_for("listar_recursos"))
 
@@ -653,18 +670,31 @@ def novo_recurso():
 
 @app.route("/recursos/<recurso_id>", methods=["GET", "POST"])
 @login_required
-@roles_required("administrador","tecnico")
+@roles_required("administrador", "tecnico")
 def editar_recurso(recurso_id):
     recurso = db_session.execute(select(Recursos).where(Recursos.id == recurso_id)).scalar_one_or_none()
 
     if request.method == "POST":
-        recurso.nome = request.form.get("nome", "").strip()
+        nome_antigo = str(recurso.nome or "Vazio").strip()
+        nome_novo = request.form.get("nome", "").strip()
+
+        recurso.nome = nome_novo
         db_session.commit()
+
+        # Grava no histórico se o nome realmente mudou
+        if nome_antigo != nome_novo:
+            registrar_log(
+                acao="Editou Recurso",
+                detalhes=f"Recurso #{recurso.id} — Nome: '{nome_antigo}' → '{nome_novo}'",
+                modulo="Recurso"
+            )
+
         flash("Recurso alterado com sucesso", category="success")
         return redirect(url_for("listar_recursos"))
 
     recursos = db_session.execute(select(Recursos)).all()
     return render_template("recursos.html", recursos=recursos, editar=recurso)
+
 
 
 @app.route("/recursos/excluir/<recurso_id>", methods=["GET", "POST"])
