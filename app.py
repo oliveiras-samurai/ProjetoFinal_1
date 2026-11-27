@@ -380,12 +380,16 @@ def listar_servicos():
     else:
         servicos = tabela_ordem_servico.select_todos()
 
-    # Busca os últimos 30 registros do histórico ordenados do mais recente para o mais antigo
+    # Busca apenas os últimos 30 registros do módulo 'Servico'
     logs_servicos = db_session.execute(
-        select(HistoricoLog).order_by(HistoricoLog.data_hora.desc()).limit(30)
+        select(HistoricoLog)
+        .where(HistoricoLog.modulo == "Servico")
+        .order_by(HistoricoLog.data_hora.desc())
+        .limit(30)
     ).scalars().all()
 
     return render_template("servico.html", servicos=servicos, logs=logs_servicos)
+
 
 
 
