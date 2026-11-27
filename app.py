@@ -172,6 +172,7 @@ def get_usuarios():
 
 @app.route("/usuarios")
 @login_required
+@roles_required("administrador")
 def listar_usuarios():
     db_session.commit()
     termo_busca = request.args.get("busca", "").strip()
@@ -459,7 +460,7 @@ def editar_servico(id_servico, id_responsavel=None):
             flash("Preencha o nome", "error")
             return redirect(url_for("editar_servico", id_servico=id_servico))
 
-        # --- ENTRA AQUI O BLOCO 1 (Antes de mudar os valores de 'servico') ---
+        # --- ENTRA AQUI O BLOCO 1 ---
         novos_dados = {
             "nome": nome,
             "id_responsavel": id_responsavel,
@@ -472,7 +473,7 @@ def editar_servico(id_servico, id_responsavel=None):
         o_que_mudou = detectar_mudancas_os(servico, novos_dados)
         # --------------------------------------------------------------------
 
-        # --- AQUI FICA O SEU BLOCO 2 (Seu código original intacto) ---
+        # --- AQUI FICA O BLOCO 2  ---
         servico.nome = nome
         servico.id_responsavel = id_responsavel
         servico.status_servico = status_servico
@@ -489,7 +490,7 @@ def editar_servico(id_servico, id_responsavel=None):
         db_session.commit()
         # --------------------------------------------------------------
 
-        # --- ENTRA AQUI O BLOCO 3 (Logo depois do commit) ---
+        # --- ENTRA AQUI O BLOCO 3 ---
         registrar_log_servico(
             servico_id=servico.id,
             acao="Editou OS",

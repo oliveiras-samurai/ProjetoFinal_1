@@ -4,10 +4,10 @@
 {% block conteudo %}
     <div class="cabecalho-pagina">
         <div>
-            <h1>🧑‍🤝‍🧑 DETALHES DO USUÁRIO #{{ usuario.id }}</h1>
+            <h1>🧑‍🤝‍🧑 DETALHES DO FUNCIONÁRIO #{{ usuario.id }}</h1>
             <p class="subtitulo">Informações completas do cadastro</p>
         </div>
-        <a href="{{ url_for('editar_usuario', id_usuario=usuario.id) }}" class="botao">🛠️ Editar Usuário</a>
+        <a href="{{ url_for('editar_usuario', id_usuario=usuario.id) }}" class="botao">🛠️ Editar funcionário</a>
     </div>
 
     <section class="painel">
