@@ -58,6 +58,7 @@
         h2 { font-size: 1.15rem; margin-bottom: 16px; color: #1e293b; }
         .subtitulo { color: #64748b; font-size: 0.92rem; }
         .painel { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+
         /* CARTÕES DE RESUMO DO DASHBOARD */
         .cartoes { display: flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
         .cartao { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; flex: 1; min-width: 160px; text-align: center; }
@@ -127,24 +128,62 @@
         </div>
 
         <ul>
-            <li><a href="{{ url_for('inicio') }}" class="{{ 'ativo' if request.endpoint == 'inicio' else '' }}"> Início</a></li>
-            <li><a href="{{ url_for('dashboard') }}" class="{{ 'ativo' if request.endpoint == 'dashboard' else '' }}"> Dados Gerais</a></li>
-            <li><a href="{{ url_for('listar_servicos') }}" class="{{ 'ativo' if 'servico' in (request.endpoint or '') else '' }}"> Serviços</a></li>
-            <li><a href="{{ url_for('listar_usuarios') }}" class="{{ 'ativo' if 'usuario' in (request.endpoint or '') else '' }}"> Funcionários</a></li>
-            <li><a href="{{ url_for('listar_pessoas') }}" class="{{ 'ativo' if 'usuario' in (request.endpoint or '') else '' }}"> Usuários</a></li>
-            <li><a href="{{ url_for('listar_equipamentos') }}" class="{{ 'ativo' if 'equipamento' in (request.endpoint or '') else '' }}"> Equipamentos</a></li>
-            <li><a href="{{ url_for('listar_recursos') }}" class="{{ 'ativo' if 'recurso' in (request.endpoint or '') else '' }}"> Recursos</a></li>
+            <li>
+                <a href="{{ url_for('inicio') }}"
+                   class="{{ 'ativo' if request.endpoint == 'inicio' else '' }}">
+                   Início
+                </a>
+            </li>
+            <li>
+                <a href="{{ url_for('dashboard') }}"
+                   class="{{ 'ativo' if request.endpoint == 'dashboard' else '' }}">
+                   Dados Gerais
+                </a>
+            </li>
+            <li>
+                <a href="{{ url_for('listar_servicos') }}"
+                   class="{{ 'ativo' if request.endpoint in ['listar_servicos', 'novo_servico', 'editar_servico', 'detalhes_servico'] else '' }}">
+                   Serviços
+                </a>
+            </li>
+
+                        {% if current_user.papel == 'administrador' %}
+            <li>
+                <a href="{{ url_for('listar_usuarios') }}"
+                   class="{{ 'ativo' if request.endpoint in ['listar_usuarios', 'novo_usuario', 'editar_usuario', 'detalhes_usuario'] else '' }}">
+                   Funcionários
+                </a>
+            </li>
+            <li>
+                <a href="{{ url_for('listar_pessoas') }}"
+                   class="{{ 'ativo' if request.endpoint in ['listar_pessoas', 'alterar_papel_pessoa'] else '' }}">
+                   Usuários
+                </a>
+            </li>
+            {% endif %}
+
+            <li>
+                <a href="{{ url_for('listar_equipamentos') }}"
+                   class="{{ 'ativo' if request.endpoint in ['listar_equipamentos', 'novo_equipamento', 'editar_equipamento', 'detalhes_equipamento'] else '' }}">
+                   Equipamentos
+                </a>
+            </li>
+            <li>
+                <a href="{{ url_for('listar_recursos') }}"
+                   class="{{ 'ativo' if request.endpoint in ['listar_recursos', 'novo_recurso', 'editar_recurso', 'detalhes_recurso'] else '' }}">
+                   Recursos
+                </a>
+            </li>
         </ul>
 
         {% if current_user.is_authenticated %}
         <div class="menu-perfil">
             <div class="perfil-card">
                 <div class="perfil-info-grupo">
-                    <div class="perfil-avatar">{{ current_user.nome[0]| upper if current_user.nome else 'U' }}</div>
+                    <div class="perfil-avatar">{{ current_user.nome[0]|upper if current_user.nome else 'U' }}</div>
                     <div class="perfil-dados">
                         <span class="perfil-nome">{{ current_user.nome }}</span>
-                        <span class="perfil-cargo">{{ current_user.email }}</span>
-                        <span class="perfil-cargo">{{ current_user.papel }}</span>
+                        <span class="perfil-cargo">{{ current_user.email }} · {{ current_user.papel }}</span>
                     </div>
                 </div>
                 <a href="{{ url_for('logout') }}" class="botao-sair">Sair</a>
@@ -154,10 +193,10 @@
     </nav>
 
     <main class="conteudo">
-        {% with mensagens = get_flashed_messages(with_categories=true) %}
-            {% if mensagens %}
-                {% for categoria, mensagem in mensagens %}
-                    <div class="flash flash-{{ categoria }}">{{ mensagem }}</div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash flash-{{ category }}">{{ message }}</div>
                 {% endfor %}
             {% endif %}
         {% endwith %}
