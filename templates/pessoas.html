@@ -3,7 +3,6 @@
 
 {% block conteudo %}
 <style>
-    /* Estilos Gerais da Página */
     .cabecalho-pagina {
         margin-bottom: 24px;
         padding-bottom: 16px;
@@ -21,8 +20,6 @@
         color: #64748b;
         margin: 0;
     }
-
-    /* Painel Principal */
     .painel {
         background: #ffffff;
         border-radius: 12px;
@@ -38,61 +35,6 @@
         margin-top: 0;
         margin-bottom: 20px;
     }
-
-    /* Input de Pesquisa */
-    .input-busca {
-        flex: 1;
-        padding: 10px 14px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        font-size: 14px;
-        color: #334155;
-        transition: all 0.2s ease;
-        outline: none;
-    }
-    .input-busca:focus {
-        border-color: #6366f1;
-        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
-    }
-
-    /* Botões Dinâmicos */
-    .botao-container {
-        display: flex;
-        gap: 10px;
-        margin-bottom: 24px;
-        align-items: center;
-    }
-    .btn-buscar {
-        background-color: #4f46e5;
-        color: white;
-        border: none;
-        padding: 10px 20px;
-        font-size: 14px;
-        font-weight: 500;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: background-color 0.2s ease;
-    }
-    .btn-buscar:hover {
-        background-color: #4338ca;
-    }
-    .btn-limpar {
-        background-color: #f1f5f9;
-        color: #475569;
-        text-decoration: none;
-        padding: 10px 20px;
-        font-size: 14px;
-        font-weight: 500;
-        border-radius: 8px;
-        transition: all 0.2s ease;
-        border: 1px solid #e2e8f0;
-    }
-    .btn-limpar:hover {
-        background-color: #e2e8f0;
-        color: #1e293b;
-    }
-
-    /* Tabela Responsiva e Moderna */
     .tabela-scroll {
         overflow-x: auto;
         border-radius: 8px;
@@ -118,6 +60,7 @@
         padding: 14px 16px;
         border-bottom: 1px solid #f1f5f9;
         color: #334155;
+        vertical-align: middle;
     }
     tr:last-child td {
         border-bottom: none;
@@ -125,19 +68,46 @@
     tr:hover td {
         background-color: #f8fafc;
     }
-
-    /* Badges de Papel/Função */
     .badge-papel {
         display: inline-block;
-        padding: 4px 8px;
+        padding: 4px 10px;
         font-size: 12px;
-        font-weight: 500;
-        border-radius: 6px;
+        font-weight: 600;
+        border-radius: 99px;
+    }
+    .papel-admin {
+        background-color: #eef2ff;
+        color: #4f46e5;
+    }
+    .papel-tecnico {
         background-color: #e0f2fe;
         color: #0369a1;
     }
-
-    /* Estado Vazio */
+    .papel-usuario {
+        background-color: #f1f5f9;
+        color: #475569;
+    }
+    .form-papel {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 8px !important;
+        margin: 0 !important;
+    }
+    .select-papel {
+        width: auto !important;
+        min-width: 145px;
+        padding: 6px 10px !important;
+        font-size: 13px !important;
+        border-radius: 6px !important;
+        border: 1px solid #cbd5e1 !important;
+        background-color: #ffffff !important;
+    }
+    .btn-salvar-papel {
+        padding: 6px 12px !important;
+        font-size: 13px !important;
+        border-radius: 6px !important;
+    }
     .vazio {
         text-align: center;
         padding: 40px 20px;
@@ -152,13 +122,28 @@
 
 <div class="cabecalho-pagina">
     <div>
-        <h1>USUÁRIOS</h1>
-        <p class="subtitulo">Lista dos usuários cadastrados</p>
+        <h1>USUÁRIOS DO SISTEMA</h1>
+        <p class="subtitulo">Gerenciamento de contas de acesso e níveis de permissão</p>
     </div>
 </div>
 
 <section class="painel">
     <h2>Lista de Usuários</h2>
+
+    <!-- Barra de Pesquisa -->
+    <form method="GET" action="{{ url_for('listar_pessoas') }}" style="display: flex; gap: 10px; margin-bottom: 20px; align-items: center;">
+        <input type="text"
+               name="busca"
+               value="{{ request.args.get('busca', '') }}"
+               placeholder="Pesquisar por nome, e-mail ou nível..."
+               style="flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px;">
+
+        <button type="submit" class="botao">Pesquisar</button>
+
+        {% if request.args.get('busca') %}
+        <a href="{{ url_for('listar_pessoas') }}" class="botao botao-secundario">Limpar</a>
+        {% endif %}
+    </form>
 
     {% if pessoas %}
     <div class="tabela-scroll">
@@ -169,7 +154,8 @@
                     <th>Nome</th>
                     <th>Email</th>
                     <th>Criado em</th>
-                    <th>Papel</th>
+                    <th>Nível Atual</th>
+                    <th>Ações (Alterar Nível)</th>
                 </tr>
             </thead>
             <tbody>
@@ -178,8 +164,44 @@
                     <td><strong>#{{ pessoa.id }}</strong></td>
                     <td>{{ pessoa.nome.capitalize() if pessoa.nome else '' }}</td>
                     <td style="color: #64748b;">{{ pessoa.email }}</td>
-                    <td>{{ pessoa.criado_em }}</td>
-                    <td><span class="badge-papel">{{ pessoa.papel if pessoa.papel else 'Usuário' }}</span></td>
+                    <td>{{ pessoa.criado_em.strftime('%d/%m/%Y') if pessoa.criado_em else '-' }}</td>
+                    <td>
+                        {% if pessoa.papel == 'administrador' %}
+                            <span class="badge-papel papel-admin">Administrador</span>
+                        {% elif pessoa.papel == 'tecnico' %}
+                            <span class="badge-papel papel-tecnico">Técnico</span>
+                        {% else %}
+                            <span class="badge-papel papel-usuario">Usuário</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if pessoa.id == current_user.id %}
+                            <span style="font-size: 12px; color: #94a3b8; font-style: italic;">Sua conta atual</span>
+                        {% else %}
+                            <form method="POST" action="{{ url_for('alterar_papel_pessoa', pessoa_id=pessoa.id) }}" class="form-papel">
+                              <select name="papel" class="select-papel">
+                                {% if pessoa.papel == 'usuario' %}
+                                    <option value="usuario" selected>Usuário</option>
+                                {% else %}
+                                    <option value="usuario">Usuário</option>
+                                {% endif %}
+
+                                {% if pessoa.papel == 'tecnico' %}
+                                    <option value="tecnico" selected>Técnico</option>
+                                {% else %}
+                                    <option value="tecnico">Técnico</option>
+                                {% endif %}
+
+                                {% if pessoa.papel == 'administrador' %}
+                                    <option value="administrador" selected>Administrador</option>
+                                {% else %}
+                                    <option value="administrador">Administrador</option>
+                                {% endif %}
+                            </select>
+                                <button type="submit" class="botao btn-salvar-papel">Salvar</button>
+                            </form>
+                        {% endif %}
+                    </td>
                 </tr>
             {% endfor %}
             </tbody>
@@ -193,6 +215,42 @@
                 Nenhum usuário cadastrado ainda.
             {% endif %}
         </p>
+    {% endif %}
+</section>
+
+<section class="painel">
+    <h2>📜 Histórico de Permissões</h2>
+    <p class="subtitulo" style="margin-bottom: 16px;">Registro de alterações de nível de acesso dos usuários</p>
+
+    {% if logs %}
+    <div class="tabela-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data e Horário</th>
+                    <th>Quem Fez</th>
+                    <th>Ação</th>
+                    <th>O que foi mudado</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for log in logs %}
+                <tr>
+                    <td style="white-space: nowrap; color: #64748b; font-weight: 500;">
+                        {{ log.data_hora.strftime('%d/%m/%Y às %H:%M:%S') if log.data_hora else '-' }}
+                    </td>
+                    <td><strong>{{ log.usuario_nome }}</strong></td>
+                    <td>
+                        <span class="etiqueta etiqueta-amarela">{{ log.acao }}</span>
+                    </td>
+                    <td>{{ log.detalhes }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="vazio">Nenhuma alteração de permissão registrada até o momento.</p>
     {% endif %}
 </section>
 {% endblock %}

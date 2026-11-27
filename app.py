@@ -170,40 +170,71 @@ def get_usuarios():
     return db_session.execute(select(Usuario, Servico).outerjoin(Servico, Usuario.servico_id == Servico.id)).all()
 
 
-@app.route("/usuarios")
+@app.route("/pessoas")
 @login_required
 @roles_required("administrador")
-def listar_usuarios():
-    db_session.commit()
+def listar_pessoas():
     termo_busca = request.args.get("busca", "").strip()
 
-    query = select(Usuario, Servico).outerjoin(Servico, Usuario.servico_id == Servico.id)
     if termo_busca:
-        query = query.where(
+        query = select(Pessoa).where(
             or_(
-                Usuario.nome.ilike(f"%{termo_busca}%"),
-                Usuario.email.ilike(f"%{termo_busca}%"),
-                Usuario.telefone.ilike(f"%{termo_busca}%")
+                Pessoa.nome.ilike(f"%{termo_busca}%"),
+                Pessoa.email.ilike(f"%{termo_busca}%"),
+                Pessoa.papel.ilike(f"%{termo_busca}%"),
             )
         )
+        pessoas = db_session.execute(query).scalars().all()
+    else:
+        pessoas = tabela_pessoas.select_todos_pessoas()
 
-    usuarios_do_banco = db_session.execute(query).all()
-    todos_servicos = db_session.execute(select(Servico)).scalars().all()
-
-    # Busca apenas os logs do módulo 'Usuario'
-    logs_usuarios = db_session.execute(
+    # Busca apenas os logs do módulo 'Pessoa'
+    logs_pessoas = db_session.execute(
         select(HistoricoLog)
-        .where(HistoricoLog.modulo == "Usuario")
+        .where(HistoricoLog.modulo == "Pessoa")
         .order_by(HistoricoLog.data_hora.desc())
         .limit(30)
     ).scalars().all()
 
-    return render_template(
-        "usuarios.html",
-        usuarios=usuarios_do_banco,
-        servicos=todos_servicos,
-        logs=logs_usuarios
-    )
+    return render_template("pessoas.html", pessoas=pessoas, logs=logs_pessoas)
+
+
+@app.route("/pessoas/alterar-papel/<int:pessoa_id>", methods=["POST"])
+@login_required
+@roles_required("administrador")
+def alterar_papel_pessoa(pessoa_id):
+    pessoa = db_session.get(Pessoa, pessoa_id)
+
+    if not pessoa:
+        flash("Usuário não encontrado.", "error")
+        return redirect(url_for("listar_pessoas"))
+
+    novo_papel = request.form.get("papel", "").strip()
+    papeis_validos = ["usuario", "tecnico", "administrador"]
+
+    if novo_papel not in papeis_validos:
+        flash("Nível de acesso inválido.", "error")
+        return redirect(url_for("listar_pessoas"))
+
+    # Trava de segurança: impede o admin de remover o próprio acesso de administrador
+    if pessoa.id == current_user.id and novo_papel != "administrador":
+        flash("Você não pode remover seu próprio nível de administrador.", "error")
+        return redirect(url_for("listar_pessoas"))
+
+    papel_antigo = pessoa.papel
+    if papel_antigo != novo_papel:
+        pessoa.papel = novo_papel
+        db_session.commit()
+
+        registrar_log(
+            acao="Editou Permissão",
+            detalhes=f"Usuário #{pessoa.id} ({pessoa.nome}) — Papel: '{papel_antigo}' → '{novo_papel}'",
+            modulo="Pessoa"
+        )
+        flash(f"Nível de {pessoa.nome} alterado para {novo_papel} com sucesso!", "success")
+
+    return redirect(url_for("listar_pessoas"))
+
 
 
 @app.route("/usuarios/novo", methods=["GET", "POST"])
@@ -327,31 +358,7 @@ def detalhes_usuario(id_usuario):
         return redirect(url_for("listar_usuarios"))
     return render_template("detalhes_usuario.html", usuario=usuario)
 
-@app.route("/pessoas")
-@login_required
-@roles_required("administrador")
-def listar_pessoas():
-    termo_busca = request.args.get("busca", "").strip()
 
-    if termo_busca:
-        query = select(Servico).where(
-            or_(
-                Pessoa.nome.ilike(f"%{termo_busca}%"),
-                Pessoa.email.ilike(f"%{termo_busca}%"),
-                Pessoa.senha_hash.ilike(f"%{termo_busca}%"),
-                Pessoa.criado_em.ilike(f"%{termo_busca}%"),
-            )
-        )
-        pessoas = db_session.execute(query).all()
-    else:
-        pessoas = tabela_pessoas.select_todos_pessoas()
-
-    # Busca os últimos 30 registros do histórico ordenados do mais recente para o mais antigo
-    logs_pessoas = db_session.execute(
-        select(HistoricoLog).order_by(HistoricoLog.data_hora.desc()).limit(30)
-    ).scalars().all()
-
-    return render_template("pessoas.html", pessoas=pessoas, logs=logs_pessoas)
 
 # --- SERVIÇOS ---
 @app.route("/servicos")
@@ -884,6 +891,40 @@ def detectar_mudancas_equipamento(equip_antigo, novos_dados):
             mudancas.append(f"{label}: '{str_antigo}' → '{str_novo}'")
 
     return " | ".join(mudancas) if mudancas else "Nenhum campo alterado"
+@app.route("/usuarios")
+@login_required
+@roles_required("administrador")
+def listar_usuarios():
+    db_session.commit()
+    termo_busca = request.args.get("busca", "").strip()
+
+    query = select(Usuario, Servico).outerjoin(Servico, Usuario.servico_id == Servico.id)
+    if termo_busca:
+        query = query.where(
+            or_(
+                Usuario.nome.ilike(f"%{termo_busca}%"),
+                Usuario.email.ilike(f"%{termo_busca}%"),
+                Usuario.telefone.ilike(f"%{termo_busca}%")
+            )
+        )
+
+    usuarios_do_banco = db_session.execute(query).all()
+    todos_servicos = db_session.execute(select(Servico)).scalars().all()
+
+    logs_usuarios = db_session.execute(
+        select(HistoricoLog)
+        .where(HistoricoLog.modulo == "Usuario")
+        .order_by(HistoricoLog.data_hora.desc())
+        .limit(30)
+    ).scalars().all()
+
+    return render_template(
+        "usuarios.html",
+        usuarios=usuarios_do_banco,
+        servicos=todos_servicos,
+        logs=logs_usuarios
+    )
+
 
 
 
