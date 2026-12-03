@@ -559,10 +559,13 @@ def detalhes_servico(id_servico):
     return render_template("detalhes_servico.html", servico=servico)
 
 # --- EQUIPAMENTOS ---
+# --- EQUIPAMENTOS ---
 @app.route("/equipamentos")
 @login_required
+@roles_required("administrador", "tecnico")
 def listar_equipamentos():
     termo_busca = request.args.get("busca", "").strip()
+    ...
 
     if termo_busca:
         query = select(Equipamento).where(
@@ -675,7 +678,10 @@ def excluir_equipamento(equipamento_id):
 
 @app.route("/equipamentos/detalhes/<id_equipamento>")
 @login_required
+@roles_required("administrador", "tecnico")
 def detalhes_equipamento(id_equipamento):
+    equipamento = tabela_equipamento.select_um(id_equipamento)
+    ...
     equipamento = tabela_equipamento.select_um(id_equipamento)
     if not equipamento:
         flash("Equipamento não encontrado", "error")
@@ -685,10 +691,14 @@ def detalhes_equipamento(id_equipamento):
 
 
 # --- RECURSOS ---
+# --- RECURSOS ---
 @app.route("/recursos")
 @login_required
+@roles_required("administrador", "tecnico")
 def listar_recursos():
     termo_busca = request.args.get("busca", "").strip()
+    ...
+
 
     query = select(Recursos)
     if termo_busca:
@@ -788,7 +798,11 @@ def excluir_recurso(recurso_id):
 
 @app.route("/recursos/detalhes/<recurso_id>")
 @login_required
+@roles_required("administrador", "tecnico")
 def detalhes_recurso(recurso_id):
+    recurso = db_session.execute(select(Recursos).where(Recursos.id == recurso_id)).scalar_one_or_none()
+    ...
+
     recurso = db_session.execute(select(Recursos).where(Recursos.id == recurso_id)).scalar_one_or_none()
     if not recurso:
         flash("Recurso não encontrado", "error")

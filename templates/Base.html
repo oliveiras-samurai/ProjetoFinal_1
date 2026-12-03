@@ -127,7 +127,7 @@
             </div>
         </div>
 
-        <ul>
+                <ul>
             <li>
                 <a href="{{ url_for('inicio') }}"
                    class="{{ 'ativo' if request.endpoint == 'inicio' else '' }}">
@@ -147,7 +147,7 @@
                 </a>
             </li>
 
-                        {% if current_user.papel == 'administrador' %}
+            {% if current_user.is_authenticated and current_user.papel and current_user.papel.strip().lower() == 'administrador' %}
             <li>
                 <a href="{{ url_for('listar_usuarios') }}"
                    class="{{ 'ativo' if request.endpoint in ['listar_usuarios', 'novo_usuario', 'editar_usuario', 'detalhes_usuario'] else '' }}">
@@ -162,6 +162,7 @@
             </li>
             {% endif %}
 
+            {% if current_user.is_authenticated and current_user.papel and current_user.papel.strip().lower() in ['administrador', 'tecnico'] %}
             <li>
                 <a href="{{ url_for('listar_equipamentos') }}"
                    class="{{ 'ativo' if request.endpoint in ['listar_equipamentos', 'novo_equipamento', 'editar_equipamento', 'detalhes_equipamento'] else '' }}">
@@ -174,7 +175,9 @@
                    Recursos
                 </a>
             </li>
+            {% endif %}
         </ul>
+
 
         {% if current_user.is_authenticated %}
         <div class="menu-perfil">
