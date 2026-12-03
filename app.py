@@ -559,7 +559,6 @@ def detalhes_servico(id_servico):
     return render_template("detalhes_servico.html", servico=servico)
 
 # --- EQUIPAMENTOS ---
-# --- EQUIPAMENTOS ---
 @app.route("/equipamentos")
 @login_required
 @roles_required("administrador", "tecnico")
@@ -690,7 +689,6 @@ def detalhes_equipamento(id_equipamento):
 
 
 
-# --- RECURSOS ---
 # --- RECURSOS ---
 @app.route("/recursos")
 @login_required
